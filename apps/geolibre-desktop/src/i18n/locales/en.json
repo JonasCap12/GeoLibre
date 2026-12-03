@@ -12276,6 +12276,7 @@
       "locateWork": "Locate {{name}} on map",
       "locatePhoto": "Locate photo on map",
       "unknownProgress": "Unknown progress",
+      "otherPackage": "Package {{pkg}} · outside the viewed package",
       "progressBand": "{{range}}%",
       "resources": "Staff, equipment and issues",
       "issues": "Issues",

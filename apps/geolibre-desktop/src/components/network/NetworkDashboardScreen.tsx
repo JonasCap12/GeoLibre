@@ -24,7 +24,12 @@ import { DailyReportBoard } from "./DailyReportBoard";
 import { DailyReportPanels } from "./DailyReportPanels";
 import { linesForFront, type BoardReport } from "../../lib/daily-report-data";
 import { frontToday, type ReportSelection } from "../../lib/report-map-interaction";
-import { reportDashboardView, reportLegend, reportLineProgress } from "../../lib/report-map-view";
+import {
+  packageForLine,
+  reportDashboardView,
+  reportLegend,
+  reportLineProgress,
+} from "../../lib/report-map-view";
 import { structureCard } from "../../lib/structure-card";
 import { StructureHoverCard } from "./StructureHoverCard";
 import { useBoardReports } from "./useBoardReports";
@@ -195,6 +200,13 @@ function Dashboard({ camera }: { camera: DashboardCamera | null }) {
       : value.trim() || t("roadNetwork.unclassified");
   const hoveredReport =
     hover && mode === "report" ? reportLineProgress(hover.segment, board.report) : null;
+  const hoveredPackage =
+    hover && mode === "report"
+      ? packageForLine(hover.segment.name, [
+          ...board.reports.map((report) => report.pkg),
+          board.pkg ?? "",
+        ])
+      : null;
   const reportDay = board.report
     ? new Intl.DateTimeFormat(i18n.language, { timeZone: "UTC" }).format(
         new Date(`${board.report.date}T00:00:00Z`),
@@ -369,21 +381,25 @@ function Dashboard({ camera }: { camera: DashboardCamera | null }) {
         >
           <p className="font-semibold">{hover.segment.name}</p>
           {mode === "report" ? (
-            <>
-              <p>{reportDay}</p>
-              <p>
-                {t("roadNetwork.kpi.progress")}:{" "}
-                {hoveredReport?.percent == null
-                  ? t("roadNetwork.report.unknownProgress")
-                  : `${km(hoveredReport.percent)}%`}
-              </p>
-              {hoveredReport && board.report && (
-                <p className="mt-1">
-                  {t("roadNetwork.report.today")}:{" "}
-                  {frontToday(board.report, hoveredReport.front) || "—"}
+            hoveredPackage && hoveredPackage !== board.pkg ? (
+              <p>{t("roadNetwork.report.otherPackage", { pkg: hoveredPackage })}</p>
+            ) : (
+              <>
+                {hoveredReport && <p>{reportDay}</p>}
+                <p>
+                  {t("roadNetwork.kpi.progress")}:{" "}
+                  {hoveredReport?.percent == null
+                    ? t("roadNetwork.report.unknownProgress")
+                    : `${km(hoveredReport.percent)}%`}
                 </p>
-              )}
-            </>
+                {hoveredReport && board.report && (
+                  <p className="mt-1">
+                    {t("roadNetwork.report.today")}:{" "}
+                    {frontToday(board.report, hoveredReport.front) || "—"}
+                  </p>
+                )}
+              </>
+            )
           ) : (
             <>
               {hover.segment.status.trim() && (
