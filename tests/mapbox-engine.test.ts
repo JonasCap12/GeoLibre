@@ -1531,6 +1531,34 @@ describe("MapboxEngine camera and preferences", () => {
     assert.ok(map.calls.includes("setTerrain:null"));
   });
 
+  it("holds the project's first terrain value back on software WebGL, not a later toggle", () => {
+    const { engine, map } = makeEngine();
+    const softwareGl = {
+      RENDERER: 0x1f01,
+      getExtension: () => null,
+      getParameter: () => "Google SwiftShader",
+    };
+    (map.getCanvas as () => HTMLCanvasElement) = () =>
+      ({ getContext: () => softwareGl }) as unknown as HTMLCanvasElement;
+    const preferences = {
+      minZoom: 0,
+      maxZoom: 22,
+      maxPitch: 60,
+      bounds: [-180, -90, 180, 90],
+      restrictBounds: false,
+      renderWorldCopies: true,
+      projection: "mercator",
+      terrainEnabled: true,
+    } as unknown as MapPreferences;
+    engine.applyMapPreferences(preferences);
+    assert.equal(engine.isTerrainEnabled(), false);
+    assert.equal(map.sources.has("geolibre-mapbox-dem"), false);
+
+    engine.applyMapPreferences({ ...preferences, terrainEnabled: false });
+    engine.applyMapPreferences({ ...preferences, terrainEnabled: true });
+    assert.equal(engine.isTerrainEnabled(), true);
+  });
+
   it("re-applies the remembered preferences after a style swap", () => {
     const { engine, map } = makeEngine();
     engine.applyMapPreferences({
