@@ -33,7 +33,7 @@ test("picking a danger zone closes the dialog, takes a map click, and reopens", 
   await expect(layerRow(page, "sketch")).toBeVisible();
 
   await page.getByRole("button", { name: "Controls", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Danger-zone alert..." }).click();
+  await page.getByRole("menuitem", { name: "Danger-zone alert…" }).click();
   const dialog = page.getByRole("dialog", { name: "Danger-zone alert" });
   await expect(dialog).toBeVisible();
 

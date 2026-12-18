@@ -73,6 +73,7 @@ import { arcgisOpacity } from "./vector-style";
 import { LayerControlHost, normalizeLayerBounds } from "./layer-control-host";
 import { ResetBearingControl } from "./reset-bearing-control";
 import { MapboxGlobeControl } from "./mapbox-globe-control";
+import { mapUsesSoftwareWebGL } from "./software-webgl";
 
 export const MAPBOX_CAPABILITIES: MapEngineCapabilities = Object.freeze({
   styleSpec: true,
@@ -208,6 +209,8 @@ export class MapboxEngine implements MapEngine {
   private styleRequest = 0;
   private blankColor: string | null = null;
   private terrain = false;
+  /** The terrain setting last applied from the preferences; undefined before the first. */
+  private appliedTerrainPreference: boolean | undefined;
   private exaggeration = 1;
   private preferences: MapPreferences | null = null;
   private pluginControls = new Map<maplibregl.IControl, mapboxgl.IControl>();
@@ -345,8 +348,9 @@ export class MapboxEngine implements MapEngine {
     }
     // Terrain is a scene setting here (see setBuiltInControlVisible); an
     // override asking for it is applied now, or by styleLoaded once the style
-    // is in, since setTerrainEnabled remembers the request either way.
-    if (this.controlVisibility.terrain) this.setTerrainEnabled(true);
+    // is in, since setTerrainEnabled remembers the request either way. Not where
+    // WebGL draws in software, as on MapLibre (software-webgl.ts).
+    if (this.controlVisibility.terrain && !mapUsesSoftwareWebGL(map)) this.setTerrainEnabled(true);
     if (map.isStyleLoaded()) this.styleLoaded();
   }
   getMap(): null {
@@ -742,7 +746,14 @@ export class MapboxEngine implements MapEngine {
     // watch, so tell them directly.
     this.globeControl?.update();
     this.scaleControl?.setUnit(p.scaleUnit);
-    this.setTerrainEnabled(p.terrainEnabled);
+    // Only a change of the setting moves terrain, so a style reload or another
+    // preference keeps the current state. The project's first value waits for a
+    // click where WebGL draws in software, as on MapLibre (software-webgl.ts).
+    if (p.terrainEnabled !== this.appliedTerrainPreference) {
+      const first = this.appliedTerrainPreference === undefined;
+      this.appliedTerrainPreference = p.terrainEnabled;
+      this.setTerrainEnabled(p.terrainEnabled && !(first && mapUsesSoftwareWebGL(map)));
+    }
   }
   syncLayers(layers: GeoLibreLayer[]): void {
     this.layers = layers;
@@ -1894,7 +1905,7 @@ export class MapboxEngine implements MapEngine {
     // the scene setting, as they do on Cesium.
     if (id === "terrain") {
       this.controlVisibility.terrain = visible;
-      this.setTerrainEnabled(visible);
+      this.setTerrainEnabled(visible && !mapUsesSoftwareWebGL(this.map));
       return true;
     }
     if (!MAPBOX_HOSTED_CONTROLS.has(id)) return false;

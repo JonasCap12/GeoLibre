@@ -30,10 +30,12 @@ concurrency:
 jobs:
   sync:
     name: Publish latest artifacts
+    # Upstream only: forks have no deploy key for opengeos/geolibre-downloads.
     if: >-
-      github.event_name != 'workflow_run' ||
-      (github.event.workflow_run.event == 'release' &&
-       github.event.workflow_run.conclusion != 'cancelled')
+      github.repository == 'opengeos/GeoLibre' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.event == 'release' &&
+        github.event.workflow_run.conclusion != 'cancelled'))
     runs-on: ubuntu-latest
     # The producer wait below can take up to 90 one-minute polls before the
     # publication steps run.
