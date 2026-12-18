@@ -1,6 +1,7 @@
 import { PROGRESS_DASHBOARD_INDEX_PROPERTY, type GeoLibreLayer } from "@geolibre/core";
 import { linesForFront, type BoardReport } from "./daily-report-data";
 import {
+  foldText,
   layerView,
   NETWORK_LINE_WIDTH,
   type NetworkColorMode,
@@ -19,6 +20,22 @@ export const REPORT_BANDS = [
 ] as const;
 export const reportBand = (percent: number | null) =>
   REPORT_BANDS.find((band) => percent !== null && percent >= band.min) ?? REPORT_BANDS[5];
+
+/** Match package codes as name words, using the same normalization as linesForFront. */
+export function packageForLine(name: string, packages: readonly string[]): string | null {
+  const words = (value: string) =>
+    foldText(value)
+      .split(/[^a-z0-9]+/)
+      .filter(Boolean)
+      .map((word) => (/^\d+$/.test(word) ? String(Number(word)) : word));
+  const nameWords = words(name);
+  return (
+    packages.find((pkg) => {
+      const code = words(pkg).join("");
+      return code !== "" && nameWords.includes(code);
+    }) ?? null
+  );
+}
 
 export function reportLineProgress(line: NetworkSegment, report: BoardReport | null) {
   if (!report) return null;
@@ -78,9 +95,12 @@ export function reportDashboardView(
     report?.pkg === emphasis.pkg
       ? report.fronts.find((item) => item.id === emphasis.frontId)
       : null;
-  const emphasized = front ? linesForFront(own, emphasis.pkg, front).map((line) => line.index) : [];
-  if (!front) return { ...base, colorExpression: JSON.stringify(color) };
-  const selected = indexesMatch(emphasized);
+  // Resolve across every included layer: a missing front line must not dim the map.
+  const emphasized = front ? linesForFront(lines, emphasis.pkg, front) : [];
+  if (!emphasized.length) return { ...base, colorExpression: JSON.stringify(color) };
+  const selected = indexesMatch(
+    emphasized.filter((line) => line.layerId === layerId).map((line) => line.index),
+  );
   color = ["to-color", color];
   // Zoom expressions must remain top-level; put the per-feature case at each stop.
   const width = NETWORK_LINE_WIDTH.map((value, index) =>

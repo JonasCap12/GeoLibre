@@ -12112,6 +12112,7 @@
       "locateWork": "Định vị {{name}} trên bản đồ",
       "locatePhoto": "Định vị ảnh trên bản đồ",
       "unknownProgress": "Chưa có tiến độ",
+      "otherPackage": "Gói thầu {{pkg}} · không thuộc gói đang xem",
       "progressBand": "{{range}}%",
       "resources": "Nhân sự, máy móc và khó khăn",
       "issues": "Khó khăn, vướng mắc",

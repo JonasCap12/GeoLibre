@@ -95,6 +95,7 @@ function routes(): GeoLibreLayer[] {
           line("XL02 · Mũi 02"),
           line("Unmatched"),
           line("XL02 · Mũi 01"),
+          line("XL01 · Missing front"),
         ],
       },
     },
@@ -184,6 +185,7 @@ describe("report/map selection wiring", () => {
       queryRenderedFeatures() {
         return hits;
       },
+      getCanvas: () => ({ getBoundingClientRect: () => ({ x: 0, y: 0 }) }),
       resize() {},
       fitBounds() {
         fits++;
@@ -206,6 +208,44 @@ describe("report/map selection wiring", () => {
     act(() => openNetworkDashboard());
     await waitFor(() => assert.ok(screen.getByText("Road work")));
     await flush();
+    assert.equal(
+      screen.getByRole("radio", { name: "By report" }).getAttribute("aria-checked"),
+      "true",
+    );
+    const hover = (index: number) =>
+      act(() => {
+        hits = [
+          {
+            source: "source-route",
+            properties: { __geolibre_progress_index: index },
+            geometry: { type: "LineString" },
+          },
+        ];
+        for (const fn of events.get("mousemove") ?? []) fn({ point: { x: 50, y: 50 } });
+      });
+    const reportDay = new Intl.DateTimeFormat("en", { timeZone: "UTC" }).format(
+      new Date("2026-11-19T00:00:00Z"),
+    );
+    hover(0);
+    let tooltip = screen.getByRole("tooltip").textContent!;
+    assert.ok(tooltip.includes(reportDay));
+    assert.match(tooltip, /Done: 70%/);
+    assert.match(tooltip, /Today: Road work: 20 m/);
+    hover(1);
+    tooltip = screen.getByRole("tooltip").textContent!;
+    assert.match(tooltip, /Package XL02 · outside the viewed package/);
+    assert.ok(!tooltip.includes(reportDay));
+    assert.doesNotMatch(tooltip, /Unknown progress|Today:/);
+    for (const index of [2, 4]) {
+      hover(index);
+      tooltip = screen.getByRole("tooltip").textContent!;
+      assert.match(tooltip, /Done: Unknown progress/);
+      assert.ok(!tooltip.includes(reportDay));
+      assert.doesNotMatch(tooltip, /outside the viewed package|Today:/);
+    }
+    act(() => {
+      for (const fn of events.get("mouseout") ?? []) fn({});
+    });
     const click = (next: unknown[]) =>
       act(() => {
         hits = next;

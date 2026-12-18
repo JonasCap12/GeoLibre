@@ -22,6 +22,7 @@ import {
   workLocationText,
 } from "../apps/geolibre-desktop/src/lib/report-map-interaction";
 import {
+  packageForLine,
   reportBand,
   reportDashboardView,
   reportLegend,
@@ -112,6 +113,17 @@ const layer = {
 const lines = collectSegments([layer]);
 
 describe("report ↔ map matching", () => {
+  it("detects candidate packages as whole name words, independently of front matching", () => {
+    const packages = [report().pkg, report("XL02").pkg];
+    assert.equal(packageForLine("XL01 · Mũi 01", packages), "XL01");
+    assert.equal(packageForLine("Gói xl02 · missing front", packages), "XL02");
+    assert.equal(packageForLine("Mũi 01", packages), null);
+    assert.equal(packageForLine("XL010 · Mũi 01", packages), null);
+    assert.equal(packageForLine("prefixXL02 · Mũi 01", packages), null);
+    assert.equal(packageForLine("XL99 · Mũi 01", packages), null);
+    assert.equal(packageForLine("XL01 · Mũi 01", []), null);
+    assert.equal(packageForLine("Unmatched", [""]), null);
+  });
   it("reverses front matching across packages and normalizes leading zeroes without prefix collisions", () => {
     assert.deepEqual(frontForLine("XL01 · Mũi 1", [report(), report("XL04")]), {
       pkg: "XL01",
@@ -304,6 +316,63 @@ describe("chainage geometry", () => {
 });
 
 describe("report renderer view", () => {
+  it("leaves every layer's colour and width unchanged when the front has no lines anywhere", () => {
+    const r = report();
+    r.fronts.push({ ...r.fronts[0], id: "general", name: "Chung" });
+    const all = [...lines, { ...lines[2], layerId: "layer-b", index: 0 }];
+    for (const mode of ["report", "status", "type"] as const) {
+      for (const id of [layer.id, "layer-b"]) {
+        const view = (emphasis: Parameters<typeof reportDashboardView>[6]) =>
+          reportDashboardView(id, readLayerConfig(layer), all, mode, new Map(), r, emphasis);
+        assert.deepEqual(view({ pkg: r.pkg, frontId: "general" }), view(null));
+      }
+    }
+  });
+
+  it("emphasizes a front in layer A and dims all lines in layer B when only A has matches", () => {
+    const all = [...lines, { ...lines[2], layerId: "layer-b", index: 0 }];
+    const r = report();
+    const emphasis = { pkg: r.pkg, frontId: "M01" };
+    const colors = new Map([["", "#123456"]]);
+    const evaluate = (view: ReturnType<typeof reportDashboardView>, index: number) => {
+      const color = createExpression(JSON.parse(view.colorExpression), "line-color", {
+        type: "color",
+        "property-type": "data-driven",
+        transition: false,
+        overridable: false,
+      });
+      const width = createPropertyExpression(view.lineWidth, "line-width", {
+        type: "number",
+        transition: false,
+        "property-type": "data-driven",
+        expression: { interpolated: true, parameters: ["zoom", "feature"] },
+      });
+      assert.equal(color.result, "success", JSON.stringify(color));
+      assert.equal(width.result, "success", JSON.stringify(width));
+      if (color.result !== "success" || width.result !== "success") throw new Error("Invalid view");
+      const feature = {
+        type: "LineString" as const,
+        properties: { __geolibre_progress_index: index },
+      };
+      return {
+        alpha: color.value.evaluate({ zoom: 12 }, feature).a,
+        width: width.value.evaluate({ zoom: 12 }, feature),
+      };
+    };
+    for (const mode of ["report", "status", "type"] as const) {
+      const view = (id: string, selected: typeof emphasis | null) =>
+        reportDashboardView(id, readLayerConfig(layer), all, mode, colors, r, selected);
+      const a = view(layer.id, emphasis),
+        b = view("layer-b", emphasis);
+      assert.equal(evaluate(a, 0).alpha, 1);
+      assert.equal(evaluate(a, 1).alpha, 0.2);
+      assert.equal(evaluate(b, 0).alpha, 0.2);
+      assert.equal(evaluate(a, 0).width, evaluate(view(layer.id, null), 0).width * 1.6);
+      assert.equal(evaluate(a, 1).width, evaluate(view(layer.id, null), 1).width * 0.7);
+      assert.equal(evaluate(b, 0).width, evaluate(view("layer-b", null), 0).width * 0.7);
+    }
+  });
+
   it("recolours by the report day, dims other packages and emphasizes only the selected front with valid MapLibre expressions", () => {
     const r = report();
     const view = reportDashboardView(
