@@ -6479,6 +6479,84 @@ html.dark .maplibregl-popup-anchor-right:has(.vector-control-popup) .maplibregl-
   }
 }
 
+/* Fork: material sources screen. The map sits between the source list and the
+   detail panel; on phones the map takes the top and one panel the bottom. */
+:root[data-material-sources] {
+  --ms-header-h: 4rem;
+  --ms-list-w: clamp(17rem, 22vw, 24rem);
+  --ms-panel-w: clamp(20rem, 26vw, 28rem);
+  overflow: hidden;
+}
+:root[data-material-sources] main.isolate {
+  position: fixed;
+  z-index: 40;
+  inset-block: var(--ms-header-h) 0;
+  inset-inline: var(--ms-list-w) var(--ms-panel-w);
+  min-height: 0;
+}
+.material-sources-header {
+  position: fixed;
+  z-index: 42;
+  inset-block-start: 0;
+  inset-inline: 0;
+  height: var(--ms-header-h);
+}
+.material-sources-list,
+.material-sources-panel {
+  position: fixed;
+  z-index: 41;
+  inset-block: var(--ms-header-h) 0;
+}
+.material-sources-list {
+  inset-inline-start: 0;
+  width: var(--ms-list-w);
+}
+.material-sources-panel {
+  inset-inline-end: 0;
+  width: var(--ms-panel-w);
+}
+.material-sources-picking {
+  position: fixed;
+  z-index: 42;
+  inset-block-start: calc(var(--ms-header-h) + 0.75rem);
+  inset-inline-start: calc(var(--ms-list-w) + 0.75rem);
+}
+.material-via-marker {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #fff;
+  border-radius: 9999px;
+  background: #f97316;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35);
+  cursor: grab;
+}
+@media (max-width: 899px) {
+  :root[data-material-sources] {
+    --ms-header-h: 3.5rem;
+    --ms-map-h: 45dvh;
+  }
+  :root[data-material-sources] main.isolate {
+    inset-block: var(--ms-header-h) auto;
+    inset-inline: 0;
+    height: calc(var(--ms-map-h) - var(--ms-header-h));
+  }
+  .material-sources-list,
+  .material-sources-panel {
+    inset-block: var(--ms-map-h) 0;
+    inset-inline: 0;
+    width: auto;
+    border-inline: 0;
+    border-block-start: 1px solid hsl(var(--border));
+  }
+  :root[data-material-sources="list"] .material-sources-panel,
+  :root[data-material-sources="detail"] .material-sources-list {
+    display: none;
+  }
+  .material-sources-picking {
+    inset-inline-start: 0.75rem;
+  }
+}
+
 /* The dashboard frames the native map in its measured grid slot. */
 :root[data-progress-dashboard] main.isolate {
   left: var(--dashboard-map-left, 0px);

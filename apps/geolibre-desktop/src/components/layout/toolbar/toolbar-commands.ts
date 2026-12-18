@@ -41,6 +41,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Sun,
+  Truck,
   Users,
   Workflow,
   Wrench,
@@ -65,6 +66,7 @@ import { pluginDisplayName } from "../../../lib/plugin-display-name";
 import { openProgressScreenOrNotify } from "../../../lib/progress-screen";
 import { constructionProgressEnabled } from "../../../lib/construction-progress-flag";
 import { openNetworkDashboard } from "../../../lib/network-dashboard-screen";
+import { openMaterialSources } from "../../../lib/material-sources-screen";
 import { IS_STORE_BUILD } from "../../../lib/updates";
 import type { AddDataKind } from "../AddDataDialog";
 import {
@@ -763,6 +765,14 @@ export function buildToolbarCommands(context: ToolbarCommandContext): Command[] 
       keywords: "network dashboard road bridge expressway overview km tong quan du an cau duong",
       icon: Route,
       run: openNetworkDashboard,
+    },
+    {
+      id: "control.material-sources",
+      title: t("materialSources.open"),
+      group: t("toolbar.commandGroup.controls"),
+      keywords: "material sources quarry haul distance truck route mo vat lieu nguon cu ly van chuyen",
+      icon: Truck,
+      run: openMaterialSources,
     },
     // View
     // All eight drive the shared engine's camera, which every engine
