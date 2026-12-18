@@ -53,6 +53,7 @@ import {
   Route,
   ShieldAlert,
   SlidersHorizontal,
+  Truck,
   Video,
 } from "lucide-react";
 import { type MouseEvent as ReactMouseEvent, useEffect, useState } from "react";
@@ -62,6 +63,7 @@ import { useDesktopSettingsStore } from "../../../hooks/useDesktopSettings";
 import { isMaptoolkitBasemapActive } from "../../../lib/maptoolkit-basemap";
 import { useNavigationTool } from "../../../lib/navigation/store";
 import { openNetworkDashboard } from "../../../lib/network-dashboard-screen";
+import { openMaterialSources } from "../../../lib/material-sources-screen";
 import { isMenuItemVisible } from "../../../lib/ui-profile";
 import {
   LOGO_CONTROL_IDS,
@@ -532,6 +534,11 @@ export function ControlsMenu({
           <DropdownMenuItem onSelect={openNetworkDashboard}>
             <Route className="me-2 h-3.5 w-3.5" />
             {t("roadNetwork.open")}
+          </DropdownMenuItem>
+          {/* Fork: material sources and haul distances, a full-page screen. */}
+          <DropdownMenuItem onSelect={openMaterialSources}>
+            <Truck className="me-2 h-3.5 w-3.5" />
+            {t("materialSources.open")}
           </DropdownMenuItem>
           {show("controls.recordTour") && (
             <DropdownMenuItem onSelect={onOpenRecordTour}>
