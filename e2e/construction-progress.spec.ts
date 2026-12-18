@@ -1,6 +1,11 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
-import { dropGeoJson, layerRow, waitForMap, waitForRenderedFeature } from "./helpers";
+import {
+  dropGeoJson,
+  layerRow,
+  waitForMap,
+  waitForRenderedFeature,
+} from "./helpers";
 
 /**
  * The construction progress screen over a drawing: it opens from the layer
@@ -8,6 +13,16 @@ import { dropGeoJson, layerRow, waitForMap, waitForRenderedFeature } from "./hel
  * done and moves the figures, and at every viewport size the whole screen fits
  * without a scrollbar and the map sits in its own cell.
  */
+
+// The screen is hidden unless the deployment turns it on (construction-progress-flag.ts).
+test.beforeEach(async ({ page }) => {
+  await page.route("**/geolibre-runtime-config.js", (route) =>
+    route.fulfill({
+      contentType: "application/javascript",
+      body: 'window.__GEOLIBRE_DEPLOYMENT_ENV__ = { VITE_GEOLIBRE_CONSTRUCTION_PROGRESS: "1" };',
+    })
+  );
+});
 
 /** A small bridge drawing: six piles (squares), three girders, one label. */
 function drawing() {
@@ -54,47 +69,62 @@ function drawing() {
 
 /** Everything fits: no page scroll, no block taller than its box, map in its cell. */
 async function expectFits(page: Page) {
-  const report = await page.evaluate(() => {
-    const root = document.documentElement;
-    const header = document.querySelector(".progress-screen-header")!.getBoundingClientRect();
-    const side = document.querySelector(".progress-screen-side")!.getBoundingClientRect();
-    const map = document.querySelector("main.isolate")!.getBoundingClientRect();
-    const overflowing = [
-      ...document.querySelectorAll(".progress-screen-side section, .progress-screen-header"),
-    ]
-      .filter((el) => el.scrollHeight > el.clientHeight + 1)
-      .map((el) => el.querySelector("h2")?.textContent ?? el.className);
-    return {
-      pageScrolls: root.scrollHeight > window.innerHeight || root.scrollWidth > window.innerWidth,
-      overflowing,
-      headerBottom: Math.round(header.bottom),
-      mapTop: Math.round(map.top),
-      mapRight: Math.round(map.right),
-      mapBottom: Math.round(map.bottom),
-      side: {
-        left: Math.round(side.left),
-        top: Math.round(side.top),
-        bottom: Math.round(side.bottom),
-      },
-      viewport: { width: window.innerWidth, height: window.innerHeight },
-    };
-  });
-  expect(report.pageScrolls).toBe(false);
-  expect(report.overflowing).toEqual([]);
-  expect(report.mapTop).toBe(report.headerBottom);
-  expect(report.side.bottom).toBe(report.viewport.height);
-  if (report.viewport.width >= 900) {
-    // Side by side: the map ends where the column starts.
-    expect(report.mapRight).toBe(report.side.left);
-    expect(report.mapBottom).toBe(report.viewport.height);
-  } else {
-    // Stacked: the map ends where the strip starts.
-    expect(report.mapRight).toBe(report.viewport.width);
-    expect(report.mapBottom).toBe(report.side.top);
-  }
+  // The blocks re-fit on a ResizeObserver callback, a frame after the viewport changes.
+  await expect(async () => {
+    const report = await page.evaluate(() => {
+      const root = document.documentElement;
+      const header = document
+        .querySelector(".progress-screen-header")!
+        .getBoundingClientRect();
+      const side = document
+        .querySelector(".progress-screen-side")!
+        .getBoundingClientRect();
+      const map = document
+        .querySelector("main.isolate")!
+        .getBoundingClientRect();
+      const overflowing = [
+        ...document.querySelectorAll(
+          ".progress-screen-side section, .progress-screen-header"
+        ),
+      ]
+        .filter((el) => el.scrollHeight > el.clientHeight + 1)
+        .map((el) => el.querySelector("h2")?.textContent ?? el.className);
+      return {
+        pageScrolls:
+          root.scrollHeight > window.innerHeight ||
+          root.scrollWidth > window.innerWidth,
+        overflowing,
+        headerBottom: Math.round(header.bottom),
+        mapTop: Math.round(map.top),
+        mapRight: Math.round(map.right),
+        mapBottom: Math.round(map.bottom),
+        side: {
+          left: Math.round(side.left),
+          top: Math.round(side.top),
+          bottom: Math.round(side.bottom),
+        },
+        viewport: { width: window.innerWidth, height: window.innerHeight },
+      };
+    });
+    expect(report.pageScrolls).toBe(false);
+    expect(report.overflowing).toEqual([]);
+    expect(report.mapTop).toBe(report.headerBottom);
+    expect(report.side.bottom).toBe(report.viewport.height);
+    if (report.viewport.width >= 900) {
+      // Side by side: the map ends where the column starts.
+      expect(report.mapRight).toBe(report.side.left);
+      expect(report.mapBottom).toBe(report.viewport.height);
+    } else {
+      // Stacked: the map ends where the strip starts.
+      expect(report.mapRight).toBe(report.viewport.width);
+      expect(report.mapBottom).toBe(report.side.top);
+    }
+  }).toPass();
 }
 
-test("shows drawing progress on one screen without scrolling", async ({ page }, testInfo) => {
+test("shows drawing progress on one screen without scrolling", async ({
+  page,
+}, testInfo) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   await waitForMap(page);
   await dropGeoJson(page, "cau", drawing());
@@ -103,7 +133,9 @@ test("shows drawing progress on one screen without scrolling", async ({ page }, 
   await waitForRenderedFeature(page, "girder-1");
 
   await row.locator('button[aria-label="Layer actions"]').click();
-  await page.getByRole("menuitem", { name: "Construction progress screen" }).click();
+  await page
+    .getByRole("menuitem", { name: "Construction progress screen" })
+    .click();
 
   const header = page.locator(".progress-screen-header");
   const side = page.locator(".progress-screen-side");
@@ -116,16 +148,22 @@ test("shows drawing progress on one screen without scrolling", async ({ page }, 
   // Sweep the left part of the map cell: some piles and girders become done.
   await side.getByRole("radio", { name: "Sweep a rectangle" }).click();
   await side.getByRole("button", { name: "Done" }).click();
-  const box = (await page.locator("main.isolate .maplibregl-canvas").boundingBox())!;
+  const box = (await page
+    .locator("main.isolate .maplibregl-canvas")
+    .boundingBox())!;
   await page.mouse.move(box.x + 4, box.y + 4);
   await page.mouse.down();
-  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height - 4, { steps: 6 });
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height - 4, {
+    steps: 6,
+  });
   await page.mouse.up();
   await expect(header).not.toContainText(/Actual\s*0%/);
 
   // A work item selects its features, which then become a mark target.
   await side.getByRole("button", { name: /^COC/ }).click();
-  await expect(side.getByRole("radio", { name: "Selection (6)" })).toBeEnabled();
+  await expect(
+    side.getByRole("radio", { name: "Selection (6)" })
+  ).toBeEnabled();
 
   // A manual percent replaces the drawing's for that item.
   await header.getByRole("button", { name: "Settings" }).click();
@@ -139,7 +177,9 @@ test("shows drawing progress on one screen without scrolling", async ({ page }, 
   await expect(side).toContainText("Issue 1");
   await expect(side).toContainText(/\+\d+ more/);
   await expect(dialog).toBeHidden();
-  await expect(side.getByRole("button", { name: /^DAM/ })).toContainText("manual");
+  await expect(side.getByRole("button", { name: /^DAM/ })).toContainText(
+    "manual"
+  );
   await expect(side.getByRole("button", { name: /^DAM/ })).toContainText("50%");
 
   await header.getByRole("button", { name: "Record week" }).click();
@@ -158,14 +198,17 @@ test("shows drawing progress on one screen without scrolling", async ({ page }, 
     await expect
       .poll(() =>
         page.evaluate(() => {
-          const cell = document.querySelector("main.isolate")!.getBoundingClientRect();
+          const cell = document
+            .querySelector("main.isolate")!
+            .getBoundingClientRect();
           const canvas = document
             .querySelector("main.isolate .maplibregl-canvas")!
             .getBoundingClientRect();
           return (
-            Math.abs(cell.width - canvas.width) <= 2 && Math.abs(cell.height - canvas.height) <= 2
+            Math.abs(cell.width - canvas.width) <= 2 &&
+            Math.abs(cell.height - canvas.height) <= 2
           );
-        }),
+        })
       )
       .toBe(true);
     await page.screenshot({
@@ -176,7 +219,9 @@ test("shows drawing progress on one screen without scrolling", async ({ page }, 
   await header.getByRole("button", { name: "Close" }).click();
   await expect(header).toBeHidden();
   expect(
-    await page.evaluate(() => document.documentElement.hasAttribute("data-progress-screen")),
+    await page.evaluate(() =>
+      document.documentElement.hasAttribute("data-progress-screen")
+    )
   ).toBe(false);
 });
 
@@ -221,7 +266,9 @@ test("marks a bridge component from the structure table", async ({ page }) => {
   const row = layerRow(page, "cau-thu");
   await expect(row).toBeVisible();
   await row.locator('button[aria-label="Layer actions"]').click();
-  await page.getByRole("menuitem", { name: "Construction progress screen" }).click();
+  await page
+    .getByRole("menuitem", { name: "Construction progress screen" })
+    .click();
 
   const side = page.locator(".progress-screen-side");
   await side.getByRole("listitem", { name: /Cầu thử/ }).click();
@@ -231,9 +278,10 @@ test("marks a bridge component from the structure table", async ({ page }) => {
 
   await grid.getByRole("gridcell", { name: /^M2 · COC/ }).click();
   await page.getByRole("menuitem", { name: "Done" }).click();
-  await expect(grid.getByRole("gridcell", { name: /^M2 · COC/ })).toHaveAttribute(
-    "data-state-cell",
-    "done",
-  );
-  await expect(side.getByRole("listitem", { name: /Cầu thử/ })).not.toContainText(/0%/);
+  await expect(
+    grid.getByRole("gridcell", { name: /^M2 · COC/ })
+  ).toHaveAttribute("data-state-cell", "done");
+  await expect(
+    side.getByRole("listitem", { name: /Cầu thử/ })
+  ).not.toContainText(/0%/);
 });
