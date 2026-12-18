@@ -195,6 +195,7 @@ const FULL_REGISTRY_IDS = [
   "control.gps-tracking",
   "control.hazard-alert",
   "control.network-dashboard",
+  "control.material-sources",
   "view.zoom-in",
   "view.zoom-out",
   "view.previous",
